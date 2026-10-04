@@ -21,7 +21,9 @@ export const styles = {
   header: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", padding: "20px 18px 16px" },
   iconBtn: { width: 40, height: 40, borderRadius: 12, cursor: "pointer", fontSize: 18 },
   body: { padding: "8px 16px" },
-  fab: { position: "fixed", bottom: 84, left: "50%", transform: "translateX(min(202px, 50vw - 48px))", width: 56, height: 56, borderRadius: "50%", border: "none", color: "#fff", fontSize: 30, cursor: "pointer", boxShadow: "0 6px 20px rgba(0,0,0,.3)", zIndex: 50 },
+  // keep a 16px gap from the screen edge on phones (50vw - 72px) but never
+  // drift past the right edge of the 460px content column on wide screens
+  fab: { position: "fixed", bottom: 84, left: "50%", transform: "translateX(min(202px, 50vw - 72px))", width: 56, height: 56, borderRadius: "50%", border: "none", color: "#fff", fontSize: 30, cursor: "pointer", boxShadow: "0 6px 20px rgba(0,0,0,.3)", zIndex: 50 },
   nav: { position: "fixed", bottom: 0, left: "50%", transform: "translateX(-50%)", width: "100%", maxWidth: 460, display: "flex", paddingBottom: "env(safe-area-inset-bottom)" },
   overlay: { position: "fixed", inset: 0, background: "rgba(0,0,0,.55)", display: "flex", alignItems: "flex-end", justifyContent: "center", zIndex: 100 },
   modal: { width: "100%", maxWidth: 460, borderRadius: "22px 22px 0 0", padding: "22px 20px 30px", maxHeight: "92vh", overflowY: "auto" },

@@ -162,12 +162,14 @@ function BudgetRibbon({ t, budgets, tx, tagConfig, acct, grp }) {
 }
 
 // Tapping a head's circle opens this — the expenses that make up its spend for
-// the active plan's current period, with the period window and totals.
-function BudgetDetail({ t, b, plan, tx, tagConfig, acct, grp, onClose }) {
-  const entries = budgetEntries(b, plan, tx, tagConfig);
-  const spent = budgetSpent(b, plan, tx, tagConfig);
+// the active plan's period, with the period window and totals. `now` pins the
+// window to a past day (the last-month review passes last month's last day);
+// omitted, it's the plan's current period, exactly as Home shows it.
+function BudgetDetail({ t, b, plan, tx, tagConfig, acct, grp, now, onClose }) {
+  const entries = budgetEntries(b, plan, tx, tagConfig, now);
+  const spent = budgetSpent(b, plan, tx, tagConfig, now);
   const left = (plan.amount || 0) - spent;
-  const { start, end } = currentBudgetPeriod(plan);
+  const { start, end } = currentBudgetPeriod(plan, now);
   const endDisp = new Date(end.getTime() - 86400000); // window is [start, end); show last day
   return (
     <Modal t={t} onClose={onClose}>
@@ -229,6 +231,45 @@ function BudgetCircle({ t, name, color, left, pctLeft, onClick }) {
       </svg>
       <div style={{ marginTop: 4, fontSize: 10, fontWeight: 700, color: over ? t.red : t.text }}>{over ? "−" : ""}{fmt(left)}</div>
       <div style={{ fontSize: 9, color: t.dim, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</div>
+    </div>
+  );
+}
+
+// ── LAST-MONTH REVIEW (Settings → Budgets) ───────────────────────────────────
+// Budget heads renew, so the Home ribbon only ever shows the period in flight.
+// This replays the same circles for the window each active plan covered last
+// calendar month, reusing BudgetCircle/BudgetDetail so the UI matches Home
+// exactly — tap a ring to list the expenses that made up that month's spend.
+function LastMonthReview({ t, budgets, tx, tagConfig, accounts = [], groups = [] }) {
+  const [detail, setDetail] = useState(null); // { b, plan } | null
+  const active = (budgets || []).map((b) => ({ b, plan: budgetActivePlan(b) })).filter((x) => x.plan);
+  // Anchor on the last day of last month: currentBudgetPeriod walks the plan's
+  // own recurrence forward to the window that day falls in, so a head that
+  // renews weekly/quarterly still gets its correct last-month window.
+  const lastDay = new Date();
+  const anchor = new Date(lastDay.getFullYear(), lastDay.getMonth(), 0);
+  const monthLabel = anchor.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+  const acct = (id) => accounts.find((a) => a.id === id);
+  const grp = (id) => groups.find((g) => g.id === id);
+  return (
+    <div style={{ marginTop: 28, paddingTop: 18, borderTop: `1px solid ${t.line}` }}>
+      <div style={{ fontSize: 12, letterSpacing: 1, color: t.dim, marginBottom: 10 }}>LAST MONTH · {monthLabel.toUpperCase()}</div>
+      {active.length === 0
+        ? <div style={{ color: t.dim, fontSize: 14, padding: "2px 0" }}>No budget heads with an active plan to review yet.</div>
+        : (
+          <>
+            <div style={{ fontSize: 12, color: t.dim, marginBottom: 8, lineHeight: 1.5 }}>Tap a head to see the expenses behind its spend.</div>
+            <div style={{ display: "flex", gap: 10, overflowX: "auto", padding: "4px 2px 8px" }}>
+              {active.map(({ b, plan }) => {
+                const spent = budgetSpent(b, plan, tx, tagConfig, anchor);
+                const left = (plan.amount || 0) - spent;
+                const pctLeft = plan.amount > 0 ? Math.max(0, Math.min(1, left / plan.amount)) : 0;
+                return <BudgetCircle key={b.id} t={t} name={b.name} color={b.color} left={left} pctLeft={pctLeft} onClick={() => setDetail({ b, plan })} />;
+              })}
+            </div>
+            {detail && <BudgetDetail t={t} b={detail.b} plan={detail.plan} tx={tx} tagConfig={tagConfig} acct={acct} grp={grp} now={anchor} onClose={() => setDetail(null)} />}
+          </>
+        )}
     </div>
   );
 }
@@ -787,7 +828,7 @@ export function Settings({ t, accounts, setAccounts, groups, setGroups, tx, setT
       {tab === "accounts" && <AccountsManager t={t} accounts={accounts} setAccounts={setAccounts} tx={tx} setTx={setTx} tagConfig={tagConfig} currentAccount={currentAccount} setCurrentAccount={setCurrentAccount} />}
       {tab === "groups" && <GroupsManager t={t} groups={groups} setGroups={setGroups} tx={tx} setTx={setTx} tagConfig={tagConfig} allTags={allTags} onAddToGroup={onAddToGroup} />}
       {tab === "tags" && <TagFeatures t={t} allTags={allTags} tagConfig={tagConfig} setTagConfig={setTagConfig} />}
-      {tab === "budgets" && <BudgetsManager t={t} budgets={budgets || []} setBudgets={setBudgets} allTags={allTags} tx={tx} tagConfig={tagConfig} />}
+      {tab === "budgets" && <BudgetsManager t={t} budgets={budgets || []} setBudgets={setBudgets} allTags={allTags} tx={tx} tagConfig={tagConfig} accounts={accounts} groups={groups} />}
 
       {/* v3: trip manager entry point */}
       {trips && (
@@ -1043,7 +1084,7 @@ function TagFeatures({ t, allTags, tagConfig, setTagConfig }) {
 }
 
 // ── BUDGETS MANAGER (Settings) ────────────────────────────────────────────────
-function BudgetsManager({ t, budgets, setBudgets, allTags, tx, tagConfig }) {
+function BudgetsManager({ t, budgets, setBudgets, allTags, tx, tagConfig, accounts = [], groups = [] }) {
   const [editHead, setEditHead] = useState(null); // "new" | headId | null
   const [name, setName] = useState("");
   const [color, setColor] = useState(COLORS[2]);
@@ -1147,6 +1188,9 @@ function BudgetsManager({ t, budgets, setBudgets, allTags, tx, tagConfig }) {
       )}
 
       {planFor && <PlanEditor t={t} plan={planFor.plan} onCancel={() => setPlanFor(null)} onSave={(pl) => savePlan(planFor.headId, pl)} />}
+
+      {/* last month's heads — same circles as Home, for a past window */}
+      <LastMonthReview t={t} budgets={budgets} tx={tx} tagConfig={tagConfig} accounts={accounts} groups={groups} />
     </div>
   );
 }

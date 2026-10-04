@@ -245,10 +245,8 @@ export default function App() {
 
       <button style={{ ...styles.fab, background: t.accent }} onClick={() => openAdd(null)} aria-label="Add">+</button>
 
-      <button style={{ ...styles.fab, background: t.card, color: t.text, border: `1px solid ${t.line}`, fontSize: 22, transform: "translateX(max(-202px, calc(-50vw + 48px)))" }} onClick={() => setView("settings")} aria-label="Settings">⚙</button>
-
       <div style={{ ...styles.nav, background: t.bg, borderTop: `1px solid ${t.line}` }}>
-        {[["home", "Home", "▦"], ["analyze", "Analyze", "▤"], ["owed", "Owed", "↩"]].map(([id, label, icon]) => (
+        {[["home", "Home", "▦"], ["analyze", "Analyze", "▤"], ["owed", "Owed", "↩"], ["settings", "Settings", "⚙"]].map(([id, label, icon]) => (
           <button key={id} onClick={() => setView(id)} style={{ flex: 1, border: "none", background: "transparent", color: view === id ? t.accent : t.dim, cursor: "pointer", padding: "10px 0", fontSize: 11, display: "flex", flexDirection: "column", alignItems: "center", gap: 3 }}>
             <span style={{ fontSize: 18 }}>{icon}</span>{label}
           </button>
