@@ -4,6 +4,10 @@ A personal, local-first finance tracker. Your data lives in *your* Google Drive
 as a single JSON file — no database, no server, no fees, synced across phone and
 laptop.
 
+**Built with:** React 18 · Vite · Google Drive API (`drive.file` scope, browser-only OAuth) · jsPDF · installable PWA
+
+*Built with Claude as an AI pair-programmer.*
+
 **Features**
 - Accounts (money buckets) with transfers between them
 - Groups (project/event collections) as a second axis
